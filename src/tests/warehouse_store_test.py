@@ -20,6 +20,7 @@ def test_create_warehouse(store):
     assert warehouse.capacity == 10
     assert warehouse.balance == 0
     assert warehouse.free_space == 10
+    assert warehouse.get_items() == []
 
 
 def test_create_several_warehouses(store):
@@ -49,44 +50,84 @@ def test_create_rejects_duplicate_name(store):
         store.create("main", 5)
 
 
-def test_add_items_increases_balance(store):
+def test_add_named_item_increases_balance(store):
     store.create("Main", 10)
 
-    added, requested = store.add(1, "4")
+    added, requested = store.add(1, "Apples", "4")
 
     assert (added, requested) == (4, 4)
-    assert store.get(1).balance == 4
-    assert store.get(1).free_space == 6
+    warehouse = store.get(1)
+    assert warehouse.balance == 4
+    assert warehouse.free_space == 6
+    assert warehouse.get_items() == [("Apples", 4)]
 
 
-def test_add_items_stops_at_capacity(store):
+def test_add_named_item_stops_at_capacity(store):
     store.create("Main", 10)
 
-    added, requested = store.add(1, "12")
+    added, requested = store.add(1, "Apples", "12")
 
     assert (added, requested) == (10, 12)
     assert store.get(1).balance == 10
+    assert store.get(1).get_items() == [("Apples", 10)]
 
 
-def test_take_items_decreases_balance(store):
+def test_more_of_existing_item_is_merged(store):
     store.create("Main", 10)
-    store.add(1, 6)
+    store.add(1, "apples", "2")
 
-    taken, requested = store.take(1, "2.5")
+    added, requested = store.add(1, "Apples", "3")
+
+    assert (added, requested) == (3, 3)
+    assert store.get(1).get_items() == [("apples", 5)]
+    assert store.get(1).balance == 5
+
+
+def test_items_are_sorted_by_name(store):
+    store.create("Main", 10)
+    store.add(1, "Oranges", "2")
+    store.add(1, "Apples", "3")
+
+    assert store.get(1).get_items() == [("Apples", 3), ("Oranges", 2)]
+
+
+def test_take_named_item_decreases_quantity(store):
+    store.create("Main", 10)
+    store.add(1, "Apples", "6")
+
+    taken, requested = store.take(1, "apples", "2.5")
 
     assert (taken, requested) == (2.5, 2.5)
-    assert store.get(1).balance == 3.5
-    assert store.get(1).free_space == 6.5
+    warehouse = store.get(1)
+    assert warehouse.get_items() == [("Apples", 3.5)]
+    assert warehouse.balance == 3.5
+    assert warehouse.free_space == 6.5
 
 
-def test_take_items_stops_at_zero(store):
+def test_take_named_item_stops_at_available(store):
     store.create("Main", 10)
-    store.add(1, 3)
+    store.add(1, "Apples", "3")
 
-    taken, requested = store.take(1, "8")
+    taken, requested = store.take(1, "Apples", "8")
 
     assert (taken, requested) == (3, 8)
+    assert store.get(1).get_items() == []
     assert store.get(1).balance == 0
+
+
+def test_take_missing_item_raises(store):
+    store.create("Main", 10)
+
+    with pytest.raises(WarehouseError, match="not in warehouse"):
+        store.take(1, "Apples", 1)
+
+
+@pytest.mark.parametrize("item_name", ["", "   ", None])
+def test_item_name_is_required(store, item_name):
+    store.create("Main", 10)
+
+    with pytest.raises(WarehouseError, match="Item name is required"):
+        store.add(1, item_name, 1)
 
 
 @pytest.mark.parametrize("amount", ["0", "-2", "abc", "nan", "inf"])
@@ -94,13 +135,13 @@ def test_invalid_amount_is_rejected(store, amount):
     store.create("Main", 10)
 
     with pytest.raises(WarehouseError, match="must be a"):
-        store.add(1, amount)
+        store.add(1, "Apples", amount)
     with pytest.raises(WarehouseError, match="must be a"):
-        store.take(1, amount)
+        store.take(1, "Apples", amount)
 
 
 def test_missing_warehouse_raises(store):
     with pytest.raises(WarehouseNotFoundError):
-        store.add(999, 1)
+        store.add(999, "Apples", 1)
     with pytest.raises(WarehouseNotFoundError):
-        store.take(999, 1)
+        store.take(999, "Apples", 1)

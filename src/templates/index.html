@@ -66,6 +66,14 @@
     .muted { color: #5b6775; margin: 0.35rem 0 0.75rem; }
     .bar { height: 8px; background: #e6ebf0; border-radius: 4px; }
     .bar-fill { height: 100%; background: #2f9e44; border-radius: 4px; }
+    .contents { margin: 1rem 0; width: 100%; border-collapse: collapse; }
+    .contents th, .contents td {
+      text-align: left;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid #e6ebf0;
+    }
+    .contents th { color: #5b6775; font-size: 0.85rem; }
+    .contents td:last-child { font-variant-numeric: tabular-nums; }
     .inline-form { display: flex; gap: 0.5rem; align-items: end; }
     .inline-form label { font-weight: 500; }
     .inline-form input { min-width: 6rem; }
@@ -75,7 +83,7 @@
   <main class="page">
     <header>
       <h1>Ohtuvarasto</h1>
-      <p class="subtitle">Create warehouses and keep track of their stock.</p>
+      <p class="subtitle">Create warehouses and keep track of their items.</p>
     </header>
 
     <section class="panel" aria-labelledby="create-heading">
@@ -110,6 +118,7 @@
         <p class="empty">No warehouses yet. Create one above.</p>
       {% else %}
         {% for warehouse in warehouses %}
+          {% set items = warehouse.get_items() %}
           <article class="warehouse">
             <div class="warehouse-header">
               <h3>{{ warehouse.name }}</h3>
@@ -125,24 +134,60 @@
               <div class="bar-fill"
                    style="width: {{ (warehouse.balance / warehouse.capacity * 100)|round|int }}%"></div>
             </div>
+
+            <h4>Contents</h4>
+            {% if items %}
+              <table class="contents">
+                <thead>
+                  <tr><th>Item</th><th>Quantity</th></tr>
+                </thead>
+                <tbody>
+                  {% for item_name, quantity in items %}
+                    <tr>
+                      <td>{{ item_name }}</td>
+                      <td>{{ quantity|amount }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <p class="empty">This warehouse is empty.</p>
+            {% endif %}
+
+            <datalist id="item-names-{{ warehouse.id }}">
+              {% for item_name, quantity in items %}
+                <option value="{{ item_name }}"></option>
+              {% endfor %}
+            </datalist>
+
             <div class="actions">
               <form method="post"
                     action="{{ url_for('warehouses.add_items', warehouse_id=warehouse.id) }}"
                     class="inline-form">
                 <label>
-                  Add
+                  Item name
+                  <input type="text" name="item_name" required maxlength="100">
+                </label>
+                <label>
+                  Add amount
                   <input type="number" name="amount" min="0.01" step="any" required>
                 </label>
-                <button type="submit">Add</button>
+                <button type="submit">Add item</button>
               </form>
               <form method="post"
                     action="{{ url_for('warehouses.take_items', warehouse_id=warehouse.id) }}"
                     class="inline-form">
                 <label>
-                  Take
+                  Item name
+                  <input type="text" name="item_name"
+                         list="item-names-{{ warehouse.id }}"
+                         required maxlength="100">
+                </label>
+                <label>
+                  Take amount
                   <input type="number" name="amount" min="0.01" step="any" required>
                 </label>
-                <button type="submit" class="secondary">Take</button>
+                <button type="submit" class="secondary">Take item</button>
               </form>
             </div>
           </article>

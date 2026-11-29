@@ -29,15 +29,19 @@ def format_amount(value):
     return f"{value:g}"
 
 
-def stock_message(warehouse_id, action, changed, requested):
+def stock_message(warehouse_id, action, item_name, changed, requested):
     warehouse = get_store().get(warehouse_id)
     verb = "Added" if action == "add" else "Took"
     if changed < requested:
         return (
-            f"{verb} {format_amount(changed)} "
+            f"{verb} {format_amount(changed)} of {item_name} "
             f"(requested {format_amount(requested)})."
         )
-    return f"{verb} {format_amount(changed)} from '{warehouse.name}'."
+    preposition = "to" if action == "add" else "from"
+    return (
+        f"{verb} {format_amount(changed)} of {item_name} "
+        f"{preposition} {warehouse.name}."
+    )
 
 
 @blueprint.get("/")
@@ -70,10 +74,11 @@ def take_items(warehouse_id):
 
 
 def apply_change(warehouse_id, action):
+    item_name = request.form.get("item_name")
     amount = request.form.get("amount")
     if action == "add":
-        return get_store().add(warehouse_id, amount)
-    return get_store().take(warehouse_id, amount)
+        return get_store().add(warehouse_id, item_name, amount)
+    return get_store().take(warehouse_id, item_name, amount)
 
 
 def change_stock(warehouse_id, action):
@@ -85,7 +90,13 @@ def change_stock(warehouse_id, action):
         flash(str(error), "error")
     else:
         flash(
-            stock_message(warehouse_id, action, changed, requested),
+            stock_message(
+                warehouse_id,
+                action,
+                request.form.get("item_name", "").strip(),
+                changed,
+                requested,
+            ),
             "success",
         )
     return redirect(url_for("warehouses.index"))

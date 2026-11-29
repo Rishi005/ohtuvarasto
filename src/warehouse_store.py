@@ -11,13 +11,19 @@ class WarehouseNotFoundError(WarehouseError):
     """Raised when no warehouse matches the given id."""
 
 
-def parse_name(value):
+def parse_name(value, field_name="Name"):
     name = (value or "").strip()
     if not name:
-        raise WarehouseError("Name is required.")
+        raise WarehouseError(f"{field_name} is required.")
     if len(name) > 100:
-        raise WarehouseError("Name must be at most 100 characters.")
+        raise WarehouseError(
+            f"{field_name} must be at most 100 characters."
+        )
     return name
+
+
+def parse_item_name(value):
+    return parse_name(value, "Item name")
 
 
 def parse_amount(value, field_name):
@@ -51,25 +57,29 @@ class WarehouseStore:
         capacity = parse_amount(capacity, "Capacity")
         if self._has_name(name):
             raise WarehouseError(
-                f"A warehouse named '{name}' already exists."
+                f"A warehouse named {name} already exists."
             )
         warehouse = Warehouse(self._next_id, name, capacity)
         self._next_id += 1
         self._warehouses.append(warehouse)
         return warehouse
 
-    def add(self, warehouse_id, value):
+    def add(self, warehouse_id, item_name, value):
         warehouse = self._get_required(warehouse_id)
+        item_name = parse_item_name(item_name)
         amount = parse_amount(value, "Amount")
-        added = min(amount, warehouse.free_space)
-        warehouse.lisaa_varastoon(amount)
+        added = warehouse.add_item(item_name, amount)
         return added, amount
 
-    def take(self, warehouse_id, value):
+    def take(self, warehouse_id, item_name, value):
         warehouse = self._get_required(warehouse_id)
+        item_name = parse_item_name(item_name)
         amount = parse_amount(value, "Amount")
-        taken = min(amount, warehouse.balance)
-        warehouse.ota_varastosta(amount)
+        if warehouse.item_quantity(item_name) == 0:
+            raise WarehouseError(
+                f"Item {item_name} is not in warehouse {warehouse.name}."
+            )
+        taken = warehouse.take_item(item_name, amount)
         return taken, amount
 
     def _has_name(self, name):
