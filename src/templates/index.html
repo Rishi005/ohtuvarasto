@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ohtuvarasto</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    body { margin: 0; background: #f4f6f8; color: #1b2430; }
+    .page { max-width: 900px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+    h1 { margin-bottom: 0.25rem; }
+    .subtitle { margin-top: 0; color: #5b6775; }
+    .panel, .warehouse {
+      background: white;
+      border: 1px solid #dce2e8;
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .form-row, .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: end;
+    }
+    label { display: grid; gap: 0.25rem; font-weight: 600; }
+    input {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #b8c2cc;
+      border-radius: 6px;
+      font: inherit;
+      min-width: 9rem;
+    }
+    button {
+      padding: 0.55rem 1rem;
+      border: 0;
+      border-radius: 6px;
+      background: #1769aa;
+      color: white;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #5b6775; }
+    .messages { list-style: none; padding: 0; }
+    .messages li {
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 0.5rem;
+    }
+    .messages .success { background: #e3f5e8; color: #195c2d; }
+    .messages .error { background: #fde8e6; color: #8a211b; }
+    .empty { color: #5b6775; }
+    .warehouse-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: baseline;
+    }
+    .warehouse-header h3 { margin: 0; }
+    .badge { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .muted { color: #5b6775; margin: 0.35rem 0 0.75rem; }
+    .bar { height: 8px; background: #e6ebf0; border-radius: 4px; }
+    .bar-fill { height: 100%; background: #2f9e44; border-radius: 4px; }
+    .inline-form { display: flex; gap: 0.5rem; align-items: end; }
+    .inline-form label { font-weight: 500; }
+    .inline-form input { min-width: 6rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Ohtuvarasto</h1>
+      <p class="subtitle">Create warehouses and keep track of their stock.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="create-heading">
+      <h2 id="create-heading">New warehouse</h2>
+      <form method="post" action="{{ url_for('warehouses.create_warehouse') }}"
+            class="form-row">
+        <label>
+          Name
+          <input type="text" name="name" required maxlength="100">
+        </label>
+        <label>
+          Capacity
+          <input type="number" name="capacity" min="0.01" step="any" required>
+        </label>
+        <button type="submit">Create warehouse</button>
+      </form>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="messages" aria-live="polite">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <section aria-labelledby="warehouses-heading">
+      <h2 id="warehouses-heading">Warehouses</h2>
+      {% if not warehouses %}
+        <p class="empty">No warehouses yet. Create one above.</p>
+      {% else %}
+        {% for warehouse in warehouses %}
+          <article class="warehouse">
+            <div class="warehouse-header">
+              <h3>{{ warehouse.name }}</h3>
+              <span class="badge">
+                {{ warehouse.balance|amount }} / {{ warehouse.capacity|amount }}
+              </span>
+            </div>
+            <p class="muted">
+              Free space: {{ warehouse.free_space|amount }}
+            </p>
+            <div class="bar"
+                 aria-label="{{ (warehouse.balance / warehouse.capacity * 100)|round|int }} percent full">
+              <div class="bar-fill"
+                   style="width: {{ (warehouse.balance / warehouse.capacity * 100)|round|int }}%"></div>
+            </div>
+            <div class="actions">
+              <form method="post"
+                    action="{{ url_for('warehouses.add_items', warehouse_id=warehouse.id) }}"
+                    class="inline-form">
+                <label>
+                  Add
+                  <input type="number" name="amount" min="0.01" step="any" required>
+                </label>
+                <button type="submit">Add</button>
+              </form>
+              <form method="post"
+                    action="{{ url_for('warehouses.take_items', warehouse_id=warehouse.id) }}"
+                    class="inline-form">
+                <label>
+                  Take
+                  <input type="number" name="amount" min="0.01" step="any" required>
+                </label>
+                <button type="submit" class="secondary">Take</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
